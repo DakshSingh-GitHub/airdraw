@@ -34,25 +34,46 @@ export function useHandTracking(videoRef: RefObject<HTMLVideoElement | null>) {
   useEffect(() => {
     let isMounted = true;
 
-    const loadModel = async () => {
-      try {
-        const vision = await FilesetResolver.forVisionTasks(
-          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.0/wasm"
-        );
-        
-        if (!isMounted) return;
+    const createHandLandmarker = async () => {
+      const vision = await FilesetResolver.forVisionTasks(
+        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.0/wasm"
+      );
 
-        const handLandmarker = await HandLandmarker.createFromOptions(vision, {
+      const options = {
+        baseOptions: {
+          modelAssetPath:
+            "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+        },
+        runningMode: "VIDEO" as const,
+        numHands: 1,
+        minHandDetectionConfidence: 0.5,
+        minHandPresenceConfidence: 0.5,
+        minTrackingConfidence: 0.5,
+      };
+
+      try {
+        return await HandLandmarker.createFromOptions(vision, {
+          ...options,
           baseOptions: {
-            modelAssetPath: `https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task`,
+            ...options.baseOptions,
             delegate: "GPU",
           },
-          runningMode: "VIDEO",
-          numHands: 1,
-          minHandDetectionConfidence: 0.5,
-          minHandPresenceConfidence: 0.5,
-          minTrackingConfidence: 0.5,
         });
+      } catch (gpuError) {
+        console.warn("GPU delegate failed, retrying with CPU:", gpuError);
+        return await HandLandmarker.createFromOptions(vision, {
+          ...options,
+          baseOptions: {
+            ...options.baseOptions,
+            delegate: "CPU",
+          },
+        });
+      }
+    };
+
+    const loadModel = async () => {
+      try {
+        const handLandmarker = await createHandLandmarker();
 
         if (!isMounted) return;
 
@@ -82,6 +103,7 @@ export function useHandTracking(videoRef: RefObject<HTMLVideoElement | null>) {
       !videoRef.current ||
       videoRef.current.readyState !== 4
     ) {
+      requestRef.current = requestAnimationFrame(processVideo);
       return;
     }
 
