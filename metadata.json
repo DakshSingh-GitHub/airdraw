@@ -1,0 +1,5 @@
+{
+  "name": "AirDraw",
+  "description": "A touchless drawing application controlled by hand gestures via webcam.",
+  "requestFramePermissions": ["camera"]
+}
