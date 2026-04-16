@@ -6,6 +6,9 @@ interface ControlsProps {
   onToggleTracking: () => void;
   onClearCanvas: () => void;
   onSwitchCamera: () => void;
+  onInstallApp?: () => void;
+  canInstallApp?: boolean;
+  isInstalled?: boolean;
   brushColor: string;
   setBrushColor: (color: string) => void;
   brushSize: number;
@@ -22,6 +25,9 @@ export default function Controls({
   onToggleTracking,
   onClearCanvas,
   onSwitchCamera,
+  onInstallApp,
+  canInstallApp,
+  isInstalled,
   brushColor,
   setBrushColor,
   brushSize,
@@ -53,6 +59,15 @@ export default function Controls({
             Switch Cam
           </button>
 
+          {canInstallApp && !isInstalled && onInstallApp && (
+            <button
+              onClick={onInstallApp}
+              className="px-4 py-2 bg-slate-900 text-white rounded-lg hover:bg-slate-800 font-medium transition-colors text-sm"
+            >
+              Install App
+            </button>
+          )}
+
           <button
             onClick={onClearCanvas}
             className="px-4 py-2 bg-gray-200 text-gray-800 rounded-lg hover:bg-gray-300 font-medium transition-colors text-sm"
@@ -79,13 +94,15 @@ export default function Controls({
             </div>
           </div>
           
-          <div className={clsx(
-            "px-3 py-1 rounded-full text-sm font-bold border whitespace-nowrap",
-            currentGesture === "POINTER" && "bg-blue-100 text-blue-700 border-blue-200",
-            currentGesture === "OPEN_PALM" && "bg-orange-100 text-orange-700 border-orange-200",
-            currentGesture === "CLOSED_FIST" && "bg-gray-100 text-gray-700 border-gray-200",
-            currentGesture === "UNKNOWN" && "bg-gray-50 text-gray-400 border-gray-100"
-          )}>
+          <div
+            className={clsx(
+              "px-3 py-1 rounded-full text-sm font-bold border whitespace-nowrap",
+              currentGesture === "POINTER" && "bg-blue-100 text-blue-700 border-blue-200",
+              currentGesture === "OPEN_PALM" && "bg-orange-100 text-orange-700 border-orange-200",
+              currentGesture === "CLOSED_FIST" && "bg-gray-100 text-gray-700 border-gray-200",
+              currentGesture === "UNKNOWN" && "bg-gray-50 text-gray-400 border-gray-100",
+            )}
+          >
             {currentGesture === "POINTER" && "✏️ DRAW"}
             {currentGesture === "OPEN_PALM" && "🧹 ERASE"}
             {currentGesture === "CLOSED_FIST" && "✊ IDLE"}

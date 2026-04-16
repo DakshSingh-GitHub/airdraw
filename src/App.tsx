@@ -1,9 +1,14 @@
-import { useRef, useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import WebcamFeed from "./components/WebcamFeed";
 import DrawingCanvas from "./components/DrawingCanvas";
 import Controls from "./components/Controls";
 import { useHandTracking } from "./hooks/useHandTracking";
 import { useWebcam } from "./hooks/useWebcam";
+
+type BeforeInstallPromptEvent = Event & {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
+};
 
 export default function App() {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -11,6 +16,8 @@ export default function App() {
   const [brushColor, setBrushColor] = useState("#3b82f6"); // Default blue
   const [brushSize, setBrushSize] = useState(8);
   const [isTrackingEnabled, setIsTrackingEnabled] = useState(true);
+  const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [isInstalled, setIsInstalled] = useState(false);
   
   // Custom hook to manage webcam stream
   const { isStreamActive, startCamera, stopCamera, switchCamera, error: webcamError } = useWebcam(videoRef);
@@ -21,6 +28,37 @@ export default function App() {
   // Handle video ready event to set canvas size
   const handleVideoReady = (width: number, height: number) => {
     setVideoSize({ width, height });
+  };
+
+  useEffect(() => {
+    const isStandalone = window.matchMedia("(display-mode: standalone)").matches || (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
+    setIsInstalled(isStandalone);
+
+    const handleBeforeInstallPrompt = (event: Event) => {
+      event.preventDefault();
+      setDeferredInstallPrompt(event as BeforeInstallPromptEvent);
+    };
+
+    const handleAppInstalled = () => {
+      setDeferredInstallPrompt(null);
+      setIsInstalled(true);
+    };
+
+    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+    window.addEventListener("appinstalled", handleAppInstalled);
+
+    return () => {
+      window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+      window.removeEventListener("appinstalled", handleAppInstalled);
+    };
+  }, []);
+
+  const handleInstallApp = async () => {
+    if (!deferredInstallPrompt) return;
+
+    await deferredInstallPrompt.prompt();
+    await deferredInstallPrompt.userChoice;
+    setDeferredInstallPrompt(null);
   };
 
   // Toggle tracking/camera
@@ -111,6 +149,9 @@ export default function App() {
         onToggleTracking={handleToggleTracking}
         onClearCanvas={handleClearCanvas}
         onSwitchCamera={switchCamera}
+        onInstallApp={handleInstallApp}
+        canInstallApp={Boolean(deferredInstallPrompt)}
+        isInstalled={isInstalled}
         brushColor={brushColor}
         setBrushColor={setBrushColor}
         brushSize={brushSize}
